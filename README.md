@@ -1,4 +1,5 @@
-rode loba file.lb para compilar e loba file.lb -r para compilar e executar
+Para compilar o loba, tem o .sh do lobat porem é necessario o rust instalado
+Para programar: rode loba file.lb para compilar e loba file.lb -r para compilar e executar
 
 Por ser baseado em rust, provavelmente códigos em rust funcionam também em loba com pouca ou nenhuma mudança como C+ para C, mas o código abaixo deve testar e exemplificar as funções exclusivas da loba:
 ```
