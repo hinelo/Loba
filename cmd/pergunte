@@ -1,7 +1,7 @@
-fn pergunte(conteudo: &str) -> String{
-	let mut variavel =String::new(); 
-	print!("{}\n", conteudo);
-	let _ =stdout().flush(); 
-	let _ = stdin().read_line(&mut variavel);
-	return variavel.replace("\n", "")
+fn pergunte(conteudo: &str) -> String {
+    let mut linha = String::new();
+    print!("{}\n", conteudo);
+    let _ = stdout().flush();
+    let _ = stdin().read_line(&mut linha);
+    linha.trim_end_matches(&['\n', '\r'][..]).to_string()
 }

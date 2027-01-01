@@ -1,0 +1,273 @@
+#[derive(Debug, Clone, PartialEq)]
+enum Valor {
+    Nulo,
+    Bool(bool),
+    Num(f64),
+    Texto(String),
+    Lista(Vec<Valor>),
+    Obj(Vec<(String, Valor)>),
+}
+
+fn json(caminho: &str) -> Valor {
+    let texto = std::fs::read_to_string(caminho)
+        .unwrap_or_else(|e| panic!("json: '{}': {}", caminho, e));
+    json_de(&texto)
+}
+
+fn json_de(texto: &str) -> Valor {
+    let b = texto.as_bytes();
+    let mut i = 0usize;
+    json_valor(b, &mut i)
+}
+
+fn json_pular(b: &[u8], i: &mut usize) {
+    while *i < b.len() && (b[*i] as char).is_whitespace() {
+        *i += 1;
+    }
+}
+
+fn json_valor(b: &[u8], i: &mut usize) -> Valor {
+    json_pular(b, i);
+    if *i >= b.len() {
+        return Valor::Nulo;
+    }
+    match b[*i] {
+        b'{' => json_obj(b, i),
+        b'[' => json_lista(b, i),
+        b'"' => Valor::Texto(json_str(b, i)),
+        b't' => { *i += 4; Valor::Bool(true) }
+        b'f' => { *i += 5; Valor::Bool(false) }
+        b'n' => { *i += 4; Valor::Nulo }
+        _ => Valor::Num(json_num(b, i)),
+    }
+}
+
+fn json_str(b: &[u8], i: &mut usize) -> String {
+    if *i < b.len() && b[*i] == b'"' {
+        *i += 1;
+    }
+    let mut out: Vec<u8> = Vec::new();
+    while *i < b.len() {
+        let c = b[*i];
+        if c == b'"' {
+            *i += 1;
+            break;
+        }
+        if c == b'\\' && *i + 1 < b.len() {
+            let e = b[*i + 1];
+            *i += 2;
+            match e {
+                b'n' => out.push(b'\n'),
+                b't' => out.push(b'\t'),
+                b'r' => out.push(b'\r'),
+                b'"' => out.push(b'"'),
+                b'\\' => out.push(b'\\'),
+                b'/' => out.push(b'/'),
+                b'u' => {
+                    let mut cp = 0u32;
+                    for k in 0..4 {
+                        if *i + k < b.len() {
+                            cp = cp * 16 + (b[*i + k] as char).to_digit(16).unwrap_or(0);
+                        }
+                    }
+                    *i += 4;
+                    let ch = char::from_u32(cp).unwrap_or('\u{FFFD}');
+                    let mut buf = [0u8; 4];
+                    out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+                }
+                outro => out.push(outro),
+            }
+        } else {
+            out.push(c);
+            *i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn json_num(b: &[u8], i: &mut usize) -> f64 {
+    let ini = *i;
+    while *i < b.len() {
+        let c = b[*i];
+        if (c >= b'0' && c <= b'9') || c == b'-' || c == b'+' || c == b'.' || c == b'e' || c == b'E' {
+            *i += 1;
+        } else {
+            break;
+        }
+    }
+    std::str::from_utf8(&b[ini..*i]).ok()
+        .and_then(|s| s.parse::<f64>().ok())
+        .unwrap_or(0.0)
+}
+
+fn json_obj(b: &[u8], i: &mut usize) -> Valor {
+    *i += 1;
+    let mut pares: Vec<(String, Valor)> = Vec::new();
+    loop {
+        json_pular(b, i);
+        if *i >= b.len() { break; }
+        if b[*i] == b'}' { *i += 1; break; }
+        if b[*i] == b',' { *i += 1; continue; }
+        let chave = json_str(b, i);
+        json_pular(b, i);
+        if *i < b.len() && b[*i] == b':' { *i += 1; }
+        let valor = json_valor(b, i);
+        pares.push((chave, valor));
+    }
+    Valor::Obj(pares)
+}
+
+fn json_lista(b: &[u8], i: &mut usize) -> Valor {
+    *i += 1;
+    let mut itens: Vec<Valor> = Vec::new();
+    loop {
+        json_pular(b, i);
+        if *i >= b.len() { break; }
+        if b[*i] == b']' { *i += 1; break; }
+        if b[*i] == b',' { *i += 1; continue; }
+        itens.push(json_valor(b, i));
+    }
+    Valor::Lista(itens)
+}
+
+fn pegar(v: &Valor, caminho: &str) -> Valor {
+    let mut atual = v.clone();
+    for parte in caminho.split('.') {
+        if parte.is_empty() { continue; }
+        atual = match atual {
+            Valor::Obj(pares) => pares.iter()
+                .find(|(k, _)| k == parte)
+                .map(|(_, x)| x.clone())
+                .unwrap_or(Valor::Nulo),
+            Valor::Lista(itens) => parte.parse::<usize>().ok()
+                .and_then(|n| itens.get(n).cloned())
+                .unwrap_or(Valor::Nulo),
+            _ => Valor::Nulo,
+        };
+    }
+    atual
+}
+
+fn tem(v: &Valor, caminho: &str) -> bool {
+    !matches!(pegar(v, caminho), Valor::Nulo)
+}
+
+fn texto_de(v: &Valor) -> String {
+    match v {
+        Valor::Texto(s) => s.clone(),
+        Valor::Num(n) => format!("{}", n),
+        Valor::Bool(b) => format!("{}", b),
+        Valor::Nulo => String::new(),
+        _ => format!("{:?}", v),
+    }
+}
+
+fn numero_de(v: &Valor) -> f64 {
+    match v {
+        Valor::Num(n) => *n,
+        Valor::Texto(s) => s.trim().parse::<f64>().unwrap_or(0.0),
+        Valor::Bool(b) => if *b { 1.0 } else { 0.0 },
+        _ => 0.0,
+    }
+}
+
+fn inteiro_de(v: &Valor) -> i64 {
+    numero_de(v) as i64
+}
+
+fn lista_de(v: &Valor) -> Vec<Valor> {
+    match v {
+        Valor::Lista(itens) => itens.clone(),
+        _ => Vec::new(),
+    }
+}
+
+fn json_texto_de(v: &Valor) -> String {
+    match v {
+        Valor::Nulo => "null".to_string(),
+        Valor::Bool(b) => b.to_string(),
+        Valor::Num(n) => {
+            if n.fract() == 0.0 && n.abs() < 1e15 {
+                format!("{}", *n as i64)
+            } else {
+                format!("{}", n)
+            }
+        }
+        Valor::Texto(s) => {
+            let mut out = String::from("\"");
+            for c in s.chars() {
+                match c {
+                    '"' => out += "\\\"",
+                    '\\' => out += "\\\\",
+                    '\n' => out += "\\n",
+                    '\r' => out += "\\r",
+                    '\t' => out += "\\t",
+                    outro => out.push(outro),
+                }
+            }
+            out.push('"');
+            out
+        }
+        Valor::Lista(itens) => {
+            let p: Vec<String> = itens.iter().map(json_texto_de).collect();
+            format!("[{}]", p.join(","))
+        }
+        Valor::Obj(pares) => {
+            let p: Vec<String> = pares.iter().map(|(k, val)| {
+                format!("{}:{}", json_texto_de(&Valor::Texto(k.clone())), json_texto_de(val))
+            }).collect();
+            format!("{{{}}}", p.join(","))
+        }
+    }
+}
+
+fn json_salvar(v: &Valor, caminho: &str) {
+    std::fs::write(caminho, json_texto_de(v))
+        .unwrap_or_else(|e| panic!("json_salvar: '{}': {}", caminho, e));
+}
+
+fn csv(caminho: &str) -> Vec<Vec<String>> {
+    let texto = std::fs::read_to_string(caminho)
+        .unwrap_or_else(|e| panic!("csv: '{}': {}", caminho, e));
+    csv_de(&texto)
+}
+
+fn csv_de(texto: &str) -> Vec<Vec<String>> {
+    let mut linhas: Vec<Vec<String>> = Vec::new();
+    let mut linha: Vec<String> = Vec::new();
+    let mut campo = String::new();
+    let mut aspas = false;
+    let mut it = texto.chars().peekable();
+    while let Some(c) = it.next() {
+        if aspas {
+            if c == '"' {
+                if it.peek() == Some(&'"') {
+                    campo.push('"');
+                    it.next();
+                } else {
+                    aspas = false;
+                }
+            } else {
+                campo.push(c);
+            }
+        } else {
+            match c {
+                '"' => aspas = true,
+                ',' => { linha.push(campo.clone()); campo.clear(); }
+                '\r' => {}
+                '\n' => {
+                    linha.push(campo.clone());
+                    campo.clear();
+                    linhas.push(linha.clone());
+                    linha.clear();
+                }
+                _ => campo.push(c),
+            }
+        }
+    }
+    if !campo.is_empty() || !linha.is_empty() {
+        linha.push(campo);
+        linhas.push(linha);
+    }
+    linhas
+}

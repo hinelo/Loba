@@ -1,23 +1,6 @@
 macro_rules! diga {
-    () => {
-        println!();
-    };
-
-    (? $head:expr, $($tail:tt)*) => {
-        print!("{:?} ", $head);    
-        diga!($($tail)*);  
-    };
-
-    (? $head:expr) => {
-        println!("{:?}", $head);
-    };
-
-    ($head:expr, $($tail:tt)*) => {
-        print!("{} ", $head);      
-        diga!($($tail)*);  
-    };
-
-    ($head:expr) => {
-        println!("{}", $head)
-    };
+    () => { println!() };
+    (? $e:expr) => { println!("{:?}", $e) };
+    ($fmt:literal, $($t:tt)*) => { println!($fmt, $($t)*) };
+    ($e:expr) => { println!("{}", $e) };
 }

@@ -1,0 +1,30 @@
+fn achar(texto: &str, agulha: &str) -> i64 {
+    match texto.find(agulha) {
+        Some(i) => i as i64,
+        None => -1,
+    }
+}
+
+fn contem(texto: &str, agulha: &str) -> bool {
+    texto.contains(agulha)
+}
+
+fn trocar(texto: &str, velho: &str, novo: &str) -> String {
+    texto.replace(velho, novo)
+}
+
+fn dividir(texto: &str, separador: &str) -> Vec<String> {
+    texto.split(separador).map(|p| p.to_string()).collect()
+}
+
+fn juntar(partes: &[String], separador: &str) -> String {
+    partes.join(separador)
+}
+
+fn linhas(texto: &str) -> Vec<String> {
+    texto.lines().map(|p| p.to_string()).collect()
+}
+
+fn aparar(texto: &str) -> String {
+    texto.trim().to_string()
+}

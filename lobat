@@ -1,3 +1,4 @@
 #!/bin/bash
 
-loba loba_testing.lb && ./loba_testing script.lb && rustc script.rs
+cp loba.lb loba.rs
+rustc -O loba.rs -o loba

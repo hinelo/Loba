@@ -1,0 +1,24 @@
+fn ler(caminho: &str) -> String {
+    std::fs::read_to_string(caminho)
+        .unwrap_or_else(|e| panic!("ler: '{}': {}", caminho, e))
+}
+
+fn escrever(caminho: &str, conteudo: &str) {
+    std::fs::write(caminho, conteudo)
+        .unwrap_or_else(|e| panic!("escrever: '{}': {}", caminho, e));
+}
+
+fn acrescentar(caminho: &str, conteudo: &str) {
+    use std::io::Write as _;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(caminho)
+        .unwrap_or_else(|e| panic!("acrescentar: '{}': {}", caminho, e));
+    f.write_all(conteudo.as_bytes())
+        .unwrap_or_else(|e| panic!("acrescentar: {}", e));
+}
+
+fn existe(caminho: &str) -> bool {
+    std::path::Path::new(caminho).exists()
+}
