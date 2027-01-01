@@ -1,4 +1,7 @@
-Codigo de teste e exemplo:
+rode loba file.lb para compilar e loba file.lb -r para compilar e executar
+
+Por ser baseado em rust, provavelmente códigos em rust funcionam também em loba com pouca ou nenhuma mudança como C+ para C, mas o código abaixo deve testar e exemplificar as funções exclusivas da loba:
+```
 // teste_loba.lb - exercita tudo que o loba tem
 // rode com: loba teste_loba.lb -r
 
@@ -91,3 +94,4 @@ if falhas == 0 {
 diga!("== pergunte ==");
 pergunte("Digite qualquer coisa e aperte enter:", resposta);
 diga!("voce digitou: [{}]", resposta);
+```
